@@ -15,8 +15,12 @@ public partial class MainWindow : Window
     private readonly ISettingsService _settingsService;
     private readonly AppSettings _settings;
 
-    public MainWindow(ISettingsService settingsService, AppSettings settings)
+    private readonly string? _startupFile;
+
+    public MainWindow(ISettingsService settingsService, AppSettings settings, IReadOnlyList<string>? startupArgs = null)
     {
+        // Only one file can be shown; further arguments are ignored.
+        _startupFile = startupArgs?.Count > 0 ? startupArgs[0] : null;
         _settingsService = settingsService;
         _settings = settings;
 
@@ -27,6 +31,15 @@ public partial class MainWindow : Window
         DataContext = _viewModel;
 
         RestorePlacement(settings);
+        Loaded += OnLoaded;
+    }
+
+    private void OnLoaded(object sender, RoutedEventArgs e)
+    {
+        Loaded -= OnLoaded;
+        // Loaded rather than the constructor, so load errors are shown with the window as their owner.
+        if (_startupFile != null)
+            _viewModel.LoadFile(_startupFile);
     }
 
     protected override void OnClosing(CancelEventArgs e)

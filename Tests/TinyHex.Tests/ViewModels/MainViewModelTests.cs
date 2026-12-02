@@ -131,6 +131,26 @@ public class MainViewModelTests
     }
 
     [Test]
+    public void LoadFile_LoadsRecords()
+    {
+        _vm.LoadFile(_file.Path);
+
+        Assert.That(_vm.Records, Is.Not.Null);
+        Assert.That(_vm.Filename, Is.EqualTo(Path.GetFileName(_file.Path)));
+        Assert.That(_dialogService.Errors, Is.Empty);
+    }
+
+    [Test]
+    public void LoadFile_MissingFile_ShowsErrorAndLeavesRecordsEmpty()
+    {
+        _vm.LoadFile(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N")));
+
+        Assert.That(_vm.Records, Is.Null);
+        Assert.That(_dialogService.Errors, Has.Count.EqualTo(1));
+        Assert.That(_dialogService.Errors[0], Does.StartWith("Could not open file:"));
+    }
+
+    [Test]
     public void Drop_EmptyFile_ShowsError()
     {
         using var empty = new TempFile([]);
