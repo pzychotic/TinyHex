@@ -11,6 +11,7 @@ It uses ```MemoryMappedFile```s together with a virtualizing ```ListView``` (```
 
 - Read-only hex and ASCII view of files of any size, mapped into memory in chunks
 - Open files via the toolbar button, `Ctrl+O` or drag-and-drop
+- Open a file from the command line: `TinyHex.exe [file]`
 - Adjustable bytes per line: 8, 16, 32 or 64
 - Go to a file offset, entered as decimal or hex (`0x` prefix)
 - Remembers window placement and bytes per line between runs

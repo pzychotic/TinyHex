@@ -90,7 +90,11 @@ public partial class MainViewModel : ObservableObject, IDisposable
             LoadFile(files[0]);
     }
 
-    private void LoadFile(string filePath)
+    /// <summary>
+    /// Opens <paramref name="filePath"/> for display, e.g. one passed on the command line.
+    /// Errors are reported through the dialog service and keep the current file.
+    /// </summary>
+    public void LoadFile(string filePath)
     {
         MemoryMappedFile mmf;
         long fileSize;
