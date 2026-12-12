@@ -14,4 +14,7 @@ public sealed class AppSettings
 
     /// <summary>Number of bytes shown per line.</summary>
     public int? BytesPerLine { get; set; }
+
+    /// <summary>The value strip reads multi-byte values big-endian rather than little-endian.</summary>
+    public bool? BigEndian { get; set; }
 }

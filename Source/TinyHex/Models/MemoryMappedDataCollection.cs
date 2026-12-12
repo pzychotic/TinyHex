@@ -38,20 +38,36 @@ public class MemoryMappedDataCollection : IList<HexRow>, IList, IDisposable
 
             long fileOffset = (long)index * _recordSize;
             byte[] buffer = new byte[Math.Min(_recordSize, _fileSize - fileOffset)];
-            var chunk = GetOrLoadChunk(fileOffset);
+            var chunk = GetOrLoadChunk(fileOffset, buffer.Length);
             chunk.Accessor.ReadArray(fileOffset - chunk.StartOffset, buffer, 0, buffer.Length);
             return new HexRow(fileOffset, buffer, _recordSize);
         }
         set => throw new NotSupportedException();
     }
 
+    /// <summary>
+    /// Reads up to <paramref name="maxCount"/> (at most the overlap of two chunks) bytes from file offset
+    /// <paramref name="offset"/>; fewer at the end of the file.
+    /// </summary>
+    public byte[] ReadBytes(long offset, int maxCount)
+    {
+        if (offset < 0 || offset >= _fileSize)
+            throw new ArgumentOutOfRangeException(nameof(offset));
+
+        byte[] buffer = new byte[Math.Min(maxCount, _fileSize - offset)];
+        var chunk = GetOrLoadChunk(offset, buffer.Length);
+        chunk.Accessor.ReadArray(offset - chunk.StartOffset, buffer, 0, buffer.Length);
+        return buffer;
+    }
+
     public int Count => (int)Math.Min(_count, int.MaxValue);
     public bool IsReadOnly => true;
 
-    private MappedChunk GetOrLoadChunk(long byteOffset)
+    /// <summary>A chunk that holds the <paramref name="length"/> bytes from <paramref name="byteOffset"/> on.</summary>
+    private MappedChunk GetOrLoadChunk(long byteOffset, int length)
     {
         foreach (var c in _chunks)
-            if (c != null && c.Contains(byteOffset)) return c;
+            if (c != null && c.Contains(byteOffset, length)) return c;
 
         long ci    = byteOffset / _chunkSize;
         long start = Math.Max(0, ci * _chunkSize - _overlap);
@@ -97,7 +113,7 @@ public class MemoryMappedDataCollection : IList<HexRow>, IList, IDisposable
         public long StartOffset;
         public long EndOffset;
         public MemoryMappedViewAccessor Accessor = null!;
-        public bool Contains(long offset) => offset >= StartOffset && offset < EndOffset;
+        public bool Contains(long offset, int length) => offset >= StartOffset && offset + length <= EndOffset;
         public void Dispose() => Accessor?.Dispose();
     }
 

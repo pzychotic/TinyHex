@@ -28,6 +28,7 @@ public partial class MainWindow : Window
 
         _viewModel = new(new WpfDialogService(this));
         _viewModel.RestoreBytesPerLine(settings.BytesPerLine);
+        _viewModel.IsBigEndian = settings.BigEndian ?? false;
         DataContext = _viewModel;
 
         RestorePlacement(settings);
@@ -49,6 +50,7 @@ public partial class MainWindow : Window
         {
             SavePlacement(_settings);
             _settings.BytesPerLine = _viewModel.BytesPerLine;
+            _settings.BigEndian = _viewModel.IsBigEndian;
             _settingsService.Save(_settings);
         }
     }

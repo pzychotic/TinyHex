@@ -114,6 +114,91 @@
             </ToolBar>
         </ToolBarTray>
 
+        <!-- Value strip: the bytes at the cursor read as numbers. -->
+        <Border DockPanel.Dock="Bottom"
+                BorderThickness="0,1,0,0"
+                BorderBrush="{DynamicResource {x:Static SystemColors.ActiveBorderBrushKey}}"
+                Background="{DynamicResource {x:Static SystemColors.ControlBrushKey}}"
+                Padding="4,2"
+                Visibility="{Binding HasFile, Converter={StaticResource BooleanToVisibility}}">
+            <Border.Resources>
+                <Style x:Key="ValueLabel" TargetType="TextBlock">
+                    <Setter Property="VerticalAlignment" Value="Center" />
+                    <Setter Property="Margin" Value="8,0,3,0" />
+                    <Setter Property="Foreground" Value="{DynamicResource {x:Static SystemColors.GrayTextBrushKey}}" />
+                </Style>
+                <!-- read-only text boxes that look like labels, so values can be selected and copied -->
+                <Style TargetType="TextBox">
+                    <Setter Property="IsReadOnly" Value="True" />
+                    <Setter Property="IsReadOnlyCaretVisible" Value="False" />
+                    <Setter Property="BorderThickness" Value="0" />
+                    <Setter Property="Background" Value="Transparent" />
+                    <Setter Property="FontFamily" Value="Consolas" />
+                    <Setter Property="FontSize" Value="13" />
+                    <Setter Property="VerticalAlignment" Value="Center" />
+                </Style>
+            </Border.Resources>
+            <DockPanel>
+                <ToggleButton DockPanel.Dock="Right" VerticalAlignment="Center" MinWidth="32" Margin="8,0,0,0"
+                              IsChecked="{Binding IsBigEndian}"
+                              ToolTip="Byte order of multi-byte values: little-endian (LE) or big-endian (BE)"
+                              AutomationProperties.Name="Big Endian">
+                    <ToggleButton.Style>
+                        <Style TargetType="ToggleButton">
+                            <Setter Property="Content" Value="LE" />
+                            <Style.Triggers>
+                                <Trigger Property="IsChecked" Value="True">
+                                    <Setter Property="Content" Value="BE" />
+                                </Trigger>
+                            </Style.Triggers>
+                        </Style>
+                    </ToggleButton.Style>
+                </ToggleButton>
+                <WrapPanel>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource ValueLabel}" Margin="0,0,3,0" Text="Offset" />
+                        <TextBox MinWidth="90" Text="{Binding Inspection.Offset, Mode=OneWay}"
+                                 AutomationProperties.Name="Offset" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource ValueLabel}" Text="Bin" />
+                        <TextBox MinWidth="74" Text="{Binding Inspection.Binary, Mode=OneWay}"
+                                 AutomationProperties.Name="Binary" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource ValueLabel}" Text="i8" />
+                        <TextBox MinWidth="82" Text="{Binding Inspection.Int8, Mode=OneWay}"
+                                 AutomationProperties.Name="Int8" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource ValueLabel}" Text="i16" />
+                        <TextBox MinWidth="112" Text="{Binding Inspection.Int16, Mode=OneWay}"
+                                 AutomationProperties.Name="Int16" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource ValueLabel}" Text="i32" />
+                        <TextBox MinWidth="180" Text="{Binding Inspection.Int32, Mode=OneWay}"
+                                 AutomationProperties.Name="Int32" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource ValueLabel}" Text="i64" />
+                        <TextBox MinWidth="310" Text="{Binding Inspection.Int64, Mode=OneWay}"
+                                 AutomationProperties.Name="Int64" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource ValueLabel}" Text="f32" />
+                        <TextBox MinWidth="112" Text="{Binding Inspection.Float, Mode=OneWay}"
+                                 AutomationProperties.Name="Float" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource ValueLabel}" Text="f64" />
+                        <TextBox MinWidth="180" Text="{Binding Inspection.Double, Mode=OneWay}"
+                                 AutomationProperties.Name="Double" />
+                    </StackPanel>
+                </WrapPanel>
+            </DockPanel>
+        </Border>
+
         <ListView ItemsSource="{Binding Records}"
                   SelectedIndex="{Binding SelectedIndex}"
                   VirtualizingStackPanel.IsVirtualizing="True"
@@ -125,11 +210,15 @@
             <b:Interaction.Behaviors>
                 <behaviors:DropBehavior Command="{Binding DropCommand}" />
                 <behaviors:ScrollIntoViewBehavior Notifier="{Binding ScrollRequest}" />
+                <behaviors:ByteCursorBehavior SetCommand="{Binding MoveCursorToCommand}"
+                                              MoveCommand="{Binding MoveCursorCommand}" />
             </b:Interaction.Behaviors>
             <ListView.ItemTemplate>
                 <DataTemplate DataType="{x:Type m:HexRow}">
                     <TextBlock behaviors:SearchHighlight.Row="{Binding}"
                                behaviors:SearchHighlight.Highlights="{Binding DataContext.Search.Highlights,
+                                   RelativeSource={RelativeSource AncestorType=ListView}}"
+                               behaviors:SearchHighlight.CursorOffset="{Binding DataContext.CursorOffset,
                                    RelativeSource={RelativeSource AncestorType=ListView}}" />
                 </DataTemplate>
             </ListView.ItemTemplate>

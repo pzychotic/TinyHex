@@ -66,6 +66,21 @@ public class MemoryMappedDataCollectionTests
         }
     }
 
+    [Test]
+    public void ReadBytes_AtEveryOffset_ReadsAcrossChunkBoundaries()
+    {
+        const int size = 256;
+        using var file = TempFile.WithSequentialBytes(size);
+        using var mmf = Map(file);
+        using var records = new MemoryMappedDataCollection(mmf, size, 8, chunkSize: 64, overlap: 8);
+
+        for (int offset = 0; offset < size; offset++)
+        {
+            var expected = Enumerable.Range(offset, Math.Min(8, size - offset)).Select(b => (byte)b).ToArray();
+            Assert.That(records.ReadBytes(offset, 8), Is.EqualTo(expected), $"offset {offset}");
+        }
+    }
+
     [TestCase(-1)]
     [TestCase(4)]
     public void Indexer_OutOfRange_Throws(int index)
