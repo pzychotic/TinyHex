@@ -94,6 +94,18 @@ public class MainViewModelSearchTests
         Assert.That(_vm.Search.Status, Is.EqualTo("3 of 5"));
         Assert.That(CurrentHitOffset(), Is.EqualTo(100));
         Assert.That(_vm.SelectedIndex, Is.EqualTo(3));
+        Assert.That(_vm.CursorOffset, Is.EqualTo(100));
+    }
+
+    [Test]
+    public async Task SearchText_StartsAtTheCursorRatherThanItsRow()
+    {
+        _vm.MoveCursorTo(101); // past the hit at 100, in the same row
+
+        await Search("AB");
+
+        Assert.That(CurrentHitOffset(), Is.Not.EqualTo(100));
+        Assert.That(_vm.CursorOffset, Is.EqualTo(CurrentHitOffset()));
     }
 
     [Test]

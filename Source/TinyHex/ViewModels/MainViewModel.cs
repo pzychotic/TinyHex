@@ -25,7 +25,23 @@ public partial class MainViewModel : ObservableObject, IDisposable
     public SearchViewModel Search { get; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasFile))]
     private MemoryMappedDataCollection? _records;
+
+    /// <summary>A file is open.</summary>
+    public bool HasFile => Records != null;
+
+    /// <summary>The file offset of the byte cursor, or -1 without a file.</summary>
+    [ObservableProperty]
+    private long _cursorOffset = -1;
+
+    /// <summary>Multi-byte values are read big-endian rather than little-endian.</summary>
+    [ObservableProperty]
+    private bool _isBigEndian;
+
+    /// <summary>The bytes at the cursor read as numbers; null without a file.</summary>
+    [ObservableProperty]
+    private ByteInspection? _inspection;
 
     public string WindowTitle => Filename.Length > 0 ? $"TinyHex - {Filename}" : "TinyHex";
 
@@ -59,17 +75,83 @@ public partial class MainViewModel : ObservableObject, IDisposable
     /// </summary>
     public ScrollRequestNotifier ScrollRequest { get; } = new();
 
-    partial void OnBytesPerLineChanged(int oldValue, int newValue)
+    partial void OnBytesPerLineChanged(int value)
     {
-        // keep the selection on the same file offset in the new layout
-        long selectedOffset = SelectedIndex >= 0 ? (long)SelectedIndex * oldValue : -1;
+        // keep the cursor on the same file offset in the new layout
         LoadRecords();
-        // the current search hit, if any, is what the selection is on
-        if (Search.CurrentHitOffset is long hitOffset)
-            selectedOffset = hitOffset;
-        if (selectedOffset >= 0 && Records != null && selectedOffset / newValue < Records.Count)
-            SelectAndScrollTo((int)(selectedOffset / newValue));
+        if (CursorOffset >= 0)
+            MoveCursorTo(CursorOffset);
     }
+
+    partial void OnSelectedIndexChanged(int value)
+    {
+        // a row selected in the list (e.g. by a click on its offset) takes the cursor, in the same column
+        if (value < 0 || CursorOffset < 0 || CursorOffset / BytesPerLine == value)
+            return;
+        long offset = Math.Min((long)value * BytesPerLine + CursorOffset % BytesPerLine, _fileSize - 1);
+        CursorOffset = offset;
+    }
+
+    partial void OnCursorOffsetChanged(long value) => UpdateInspection();
+
+    partial void OnIsBigEndianChanged(bool value) => UpdateInspection();
+
+    /// <summary>Puts the cursor on file offset <paramref name="offset"/> (clamped to the file), selects its row and
+    /// scrolls to it.</summary>
+    [RelayCommand]
+    public void MoveCursorTo(long offset)
+    {
+        if (Records == null)
+            return;
+
+        CursorOffset = Math.Clamp(offset, 0, _fileSize - 1);
+        SelectAndScrollTo((int)(CursorOffset / BytesPerLine));
+    }
+
+    /// <summary>Moves the cursor by a key: a byte, a row, a page, or to the start or end of the row or file.</summary>
+    [RelayCommand]
+    private void MoveCursor(CursorMoveRequest request)
+    {
+        if (Records == null)
+            return;
+
+        long cursor = CursorOffset, bytesPerLine = BytesPerLine, last = _fileSize - 1;
+        long rowStart = cursor - cursor % bytesPerLine;
+        MoveCursorTo(request.Move switch
+        {
+            CursorMove.Left => cursor - 1,
+            CursorMove.Right => cursor + 1,
+            CursorMove.Up => RowsUp(1),
+            CursorMove.Down => RowsDown(1),
+            CursorMove.PageUp => RowsUp(Math.Max(1, request.PageRows)),
+            CursorMove.PageDown => RowsDown(Math.Max(1, request.PageRows)),
+            CursorMove.RowStart => rowStart,
+            CursorMove.RowEnd => rowStart + bytesPerLine - 1,
+            CursorMove.FileStart => 0,
+            CursorMove.FileEnd => last,
+            _ => cursor,
+        });
+
+        // past the first or last row: stop in that row, in the same column (or at the end of a short last row)
+        long RowsUp(int rows)
+        {
+            long up = cursor - rows * bytesPerLine;
+            return up >= 0 ? up : cursor % bytesPerLine;
+        }
+
+        long RowsDown(int rows)
+        {
+            long down = cursor + rows * bytesPerLine;
+            return down <= last
+                ? down
+                : Math.Max(cursor, Math.Min(last - last % bytesPerLine + cursor % bytesPerLine, last));
+        }
+    }
+
+    private void UpdateInspection() =>
+        Inspection = Records != null && CursorOffset >= 0
+            ? ByteInspector.Inspect(Records.ReadBytes(CursorOffset, ByteInspector.MaxLength), CursorOffset, IsBigEndian)
+            : null;
 
     [RelayCommand]
     private void OpenFile()
@@ -115,7 +197,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
         _fileSize = fileSize;
         LoadRecords();
         // the list keeps its scroll position when the records are replaced, so start a new file at the top
-        ScrollRequest.Request(0);
+        CursorOffset = 0;
+        MoveCursorTo(0);
+        UpdateInspection(); // also when the cursor was at 0 in the previous file
         Filename = Path.GetFileName(filePath);
         // search the new file with the open find bar's query
         Search.SetFile(filePath, fileSize);
@@ -150,13 +234,13 @@ public partial class MainViewModel : ObservableObject, IDisposable
         if (!FileOffsetParser.TryParse(GoToText, out long offset) || offset < 0 || offset >= _fileSize)
             return;
 
-        SelectAndScrollTo((int)(offset / BytesPerLine));
+        MoveCursorTo(offset);
     }
 
-    /// <summary>The file offset of the selected row, or 0 without a selection.</summary>
-    private long SelectedOffset() => SelectedIndex >= 0 ? (long)SelectedIndex * BytesPerLine : 0;
+    /// <summary>The file offset of the cursor, or 0 without a file.</summary>
+    private long SelectedOffset() => Math.Max(CursorOffset, 0);
 
-    private void GoToOffset(long offset) => SelectAndScrollTo((int)(offset / BytesPerLine));
+    private void GoToOffset(long offset) => MoveCursorTo(offset);
 
     private void SelectAndScrollTo(int index)
     {

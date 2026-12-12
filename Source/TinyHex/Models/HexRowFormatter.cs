@@ -34,6 +34,28 @@ public static class HexRowFormatter
     public static int AsciiColumn(HexRow row, int index) =>
         OffsetWidth(row.Offset) + 3 * row.BytesPerLine + 4 + index;
 
+    /// <summary>
+    /// The index of the byte shown at character <paramref name="column"/> of the formatted line, or null in the offset
+    /// column. A column between bytes, or past the last byte of a short row, gives the nearest byte of the hex or the
+    /// ASCII column it is in.
+    /// </summary>
+    public static int? ByteAt(HexRow row, int column)
+    {
+        if (row.Bytes.Length == 0)
+            return null;
+
+        int hexStart = HexColumn(row, 0);
+        int asciiStart = AsciiColumn(row, 0);
+        int index;
+        if (column >= asciiStart - 1)
+            index = column - asciiStart;
+        else if (column >= hexStart - 1)
+            index = (column - hexStart) / 3; // the space after a byte's digits belongs to that byte
+        else
+            return null;
+        return Math.Clamp(index, 0, row.Bytes.Length - 1);
+    }
+
     // at least 8 digits; offsets from 4 GB on take more
     private static string OffsetText(long offset) => offset.ToString("X8");
 

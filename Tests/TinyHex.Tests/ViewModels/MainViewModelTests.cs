@@ -1,3 +1,4 @@
+using TinyHex.Models;
 using TinyHex.Tests.TestSupport;
 using TinyHex.ViewModels;
 
@@ -280,14 +281,16 @@ public class MainViewModelTests
     }
 
     [Test]
-    public void OpenFile_ClearsSelection()
+    public void OpenFile_PutsTheCursorAtTheStart()
     {
         OpenTestFile();
-        _vm.SelectedIndex = 3;
+        _vm.MoveCursorTo(100);
 
         OpenTestFile();
 
-        Assert.That(_vm.SelectedIndex, Is.EqualTo(-1));
+        Assert.That(_vm.CursorOffset, Is.EqualTo(0));
+        Assert.That(_vm.SelectedIndex, Is.EqualTo(0));
+        Assert.That(_vm.Inspection!.Int8, Is.EqualTo("0"));
     }
 
     [Test]
@@ -343,8 +346,100 @@ public class MainViewModelTests
         _vm.GoToText = input;
         _vm.GoToCommand.Execute(null);
 
-        Assert.That(_vm.SelectedIndex, Is.EqualTo(-1));
+        Assert.That(_vm.CursorOffset, Is.EqualTo(0));
         Assert.That(scrolled, Is.False);
+    }
+
+    [Test]
+    public void GoTo_PutsTheCursorOnTheOffset()
+    {
+        OpenTestFile();
+
+        _vm.GoToText = "100";
+        _vm.GoToCommand.Execute(null);
+
+        Assert.That(_vm.CursorOffset, Is.EqualTo(100));
+        Assert.That(_vm.Inspection!.Int8, Is.EqualTo("100"));
+    }
+
+    [Test]
+    public void Cursor_WithoutFile_IsNone()
+    {
+        Assert.That(_vm.CursorOffset, Is.EqualTo(-1));
+        Assert.That(_vm.Inspection, Is.Null);
+        Assert.That(_vm.HasFile, Is.False);
+    }
+
+    [Test]
+    public void SelectingARow_MovesTheCursorIntoItInTheSameColumn()
+    {
+        OpenTestFile();
+        _vm.MoveCursorTo(5);
+
+        _vm.SelectedIndex = 2;
+
+        Assert.That(_vm.CursorOffset, Is.EqualTo(2 * 32 + 5));
+    }
+
+    [Test]
+    public void IsBigEndian_ReadsTheValuesAgain()
+    {
+        OpenTestFile();
+        _vm.MoveCursorTo(1); // bytes 01 02 ...
+
+        _vm.IsBigEndian = true;
+
+        Assert.That(_vm.Inspection!.Int16, Is.EqualTo("258"));
+    }
+
+    [TestCase(CursorMove.Left, 100, 99)]
+    [TestCase(CursorMove.Left, 0, 0)]
+    [TestCase(CursorMove.Right, 100, 101)]
+    [TestCase(CursorMove.Right, 255, 255)]
+    [TestCase(CursorMove.Up, 100, 68)]
+    [TestCase(CursorMove.Up, 20, 20)]
+    [TestCase(CursorMove.Down, 100, 132)]
+    [TestCase(CursorMove.Down, 240, 240)]
+    [TestCase(CursorMove.RowStart, 100, 96)]
+    [TestCase(CursorMove.RowEnd, 100, 127)]
+    [TestCase(CursorMove.FileStart, 100, 0)]
+    [TestCase(CursorMove.FileEnd, 100, 255)]
+    public void MoveCursor_ByKey(CursorMove move, long from, long expected)
+    {
+        OpenTestFile();
+        _vm.MoveCursorTo(from);
+
+        _vm.MoveCursorCommand.Execute(new CursorMoveRequest(move));
+
+        Assert.That(_vm.CursorOffset, Is.EqualTo(expected));
+    }
+
+    [TestCase(CursorMove.PageDown, 37, 3, 133)]
+    [TestCase(CursorMove.PageDown, 37, 10, 229)]  // past the end: the last row, same column
+    [TestCase(CursorMove.PageUp, 229, 3, 133)]
+    [TestCase(CursorMove.PageUp, 229, 10, 5)]     // past the start: the first row, same column
+    public void MoveCursor_ByPage(CursorMove move, long from, int pageRows, long expected)
+    {
+        OpenTestFile();
+        _vm.MoveCursorTo(from);
+
+        _vm.MoveCursorCommand.Execute(new CursorMoveRequest(move, pageRows));
+
+        Assert.That(_vm.CursorOffset, Is.EqualTo(expected));
+    }
+
+    [Test]
+    public void MoveCursor_DownIntoAShortLastRow_StopsAtTheLastByte()
+    {
+        _file.Dispose();
+        _file = TempFile.WithSequentialBytes(40);
+        OpenTestFile();
+        _vm.MoveCursorTo(20);
+
+        _vm.MoveCursorCommand.Execute(new CursorMoveRequest(CursorMove.Down));
+
+        Assert.That(_vm.CursorOffset, Is.EqualTo(39));
+        Assert.That(_vm.SelectedIndex, Is.EqualTo(1));
     }
 
     [Test]
