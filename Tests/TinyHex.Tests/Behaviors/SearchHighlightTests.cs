@@ -30,7 +30,7 @@ public class SearchHighlightTests
 
         SearchHighlight.SetHighlights(textBlock, new SearchHighlights([1], 1, patternLength: 2, current: 0));
 
-        Assert.That(RunTexts(textBlock), Is.EqualTo(new[] { "00000000: 41 ", "42 43", " 44 | A", "BC", "D" }));
+        Assert.That(RunTexts(textBlock), Is.EqualTo(["00000000: 41 ", "42 43", " 44 | A", "BC", "D"]));
     }
 
     [Test]
@@ -42,7 +42,7 @@ public class SearchHighlightTests
 
         SearchHighlight.SetHighlights(textBlock, null);
 
-        Assert.That(RunTexts(textBlock), Is.EqualTo(new[] { "00000000: 41 42 43 44 | ABCD" }));
+        Assert.That(RunTexts(textBlock), Is.EqualTo(["00000000: 41 42 43 44 | ABCD"]));
     }
 
     [Test]
@@ -53,7 +53,7 @@ public class SearchHighlightTests
 
         SearchHighlight.SetCursorOffset(textBlock, 6);
 
-        Assert.That(RunTexts(textBlock), Is.EqualTo(new[] { "00000004: 41 42 ", "43", " 44 | AB", "C", "D" }));
+        Assert.That(RunTexts(textBlock), Is.EqualTo(["00000004: 41 42 ", "43", " 44 | AB", "C", "D"]));
     }
 
     [Test]
@@ -77,7 +77,7 @@ public class SearchHighlightTests
         SearchHighlight.SetCursorOffset(textBlock, 1);
 
         Assert.That(RunTexts(textBlock),
-            Is.EqualTo(new[] { "00000000: 41 ", "42", " 43", " 44 | A", "B", "C", "D" }));
+            Is.EqualTo(["00000000: 41 ", "42", " 43", " 44 | A", "B", "C", "D"]));
         var cursorRun = textBlock.Inlines.OfType<Run>().ElementAt(1);
         Assert.That(cursorRun.ReadLocalValue(TextElement.BackgroundProperty), Is.Not.EqualTo(DependencyProperty.UnsetValue));
     }
